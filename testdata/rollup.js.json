@@ -1,0 +1,20 @@
+[
+  "commonjsRequire",
+  "createCommonjsModule",
+  "ensureArray",
+  "error",
+  "fseventsImporter",
+  "getAliasName",
+  "getCjsExportFromNamespace",
+  "length",
+  "loadFsEvents",
+  "parseInputOptions",
+  "parseOutputOptions",
+  "relativeId",
+  "rollup",
+  "rollupInternal",
+  "unwrapExports",
+  "version",
+  "warnUnknownOptions",
+  "watch"
+]
