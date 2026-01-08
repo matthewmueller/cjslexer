@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/matryer/is"
-	cjslexer "github.com/matthewmueller/cjs-module-lexer"
+	cjslexer "github.com/matthewmueller/cjslexer"
 )
 
 func TestData(t *testing.T) {

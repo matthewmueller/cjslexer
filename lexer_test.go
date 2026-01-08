@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	cjslexer "github.com/matthewmueller/cjs-module-lexer"
+	cjslexer "github.com/matthewmueller/cjslexer"
 )
 
 func TestShebang(t *testing.T) {

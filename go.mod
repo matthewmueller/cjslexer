@@ -1,4 +1,4 @@
-module github.com/matthewmueller/cjs-module-lexer
+module github.com/matthewmueller/cjslexer
 
 go 1.21
 
