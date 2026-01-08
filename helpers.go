@@ -51,18 +51,6 @@ func (l *lexer) strEq13(pos int, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c
 		l.charAt(pos+12) == c13
 }
 
-func (l *lexer) strEq18(pos int, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18 uint16) bool {
-	return l.charAt(pos) == c1 && l.charAt(pos+1) == c2 &&
-		l.charAt(pos+2) == c3 && l.charAt(pos+3) == c4 &&
-		l.charAt(pos+4) == c5 && l.charAt(pos+5) == c6 &&
-		l.charAt(pos+6) == c7 && l.charAt(pos+7) == c8 &&
-		l.charAt(pos+8) == c9 && l.charAt(pos+9) == c10 &&
-		l.charAt(pos+10) == c11 && l.charAt(pos+11) == c12 &&
-		l.charAt(pos+12) == c13 && l.charAt(pos+13) == c14 &&
-		l.charAt(pos+14) == c15 && l.charAt(pos+15) == c16 &&
-		l.charAt(pos+16) == c17 && l.charAt(pos+17) == c18
-}
-
 func (l *lexer) strEq22(pos int, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22 uint16) bool {
 	return l.charAt(pos) == c1 && l.charAt(pos+1) == c2 &&
 		l.charAt(pos+2) == c3 && l.charAt(pos+3) == c4 &&

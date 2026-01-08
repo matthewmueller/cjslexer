@@ -75,7 +75,6 @@ type lexer struct {
 	templateStackDepth   int
 	openTokenDepth       int
 	templateDepth        int
-	braceDepth           int
 	lastTokenPos         int
 	nextBraceIsClass     bool
 

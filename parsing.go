@@ -116,11 +116,6 @@ func (l *lexer) throwIfImportStatement() {
 		// import.meta
 		l.syntaxError(ErrImportMeta)
 		return
-	default:
-		// no space after "import" -> not an import keyword
-		if l.pos == startPos+6 {
-			break
-		}
 	case '"', '\'', '{', '*':
 		// import statement only permitted at base-level
 		if l.openTokenDepth != 0 {
@@ -129,6 +124,11 @@ func (l *lexer) throwIfImportStatement() {
 		}
 		// import statements are a syntax error in CommonJS
 		l.syntaxError(ErrImportStatement)
+	default:
+		// no space after "import" -> not an import keyword
+		if l.pos == startPos+6 {
+			break
+		}
 	}
 }
 
@@ -319,10 +319,10 @@ func (l *lexer) tryParseObjectDefineOrKeys(keys bool) {
 		l.pos++
 		ch = l.commentWhitespace()
 		if ch == 'd' && l.strEq13(l.pos+1, 'e', 'f', 'i', 'n', 'e', 'P', 'r', 'o', 'p', 'e', 'r', 't', 'y') {
-			l.tryParseObjectDefineProperty(revertPos)
+			l.tryParseObjectDefineProperty()
 			return
 		} else if keys && ch == 'k' && l.strEq3(l.pos+1, 'e', 'y', 's') {
-			l.tryParseObjectKeys(revertPos)
+			l.tryParseObjectKeys()
 			return
 		}
 	}
@@ -330,251 +330,273 @@ func (l *lexer) tryParseObjectDefineOrKeys(keys bool) {
 }
 
 // tryParseObjectDefineProperty parses Object.defineProperty(exports, 'name', {...})
-func (l *lexer) tryParseObjectDefineProperty(revertPos int) {
-	var exportStart, exportEnd int
+func (l *lexer) tryParseObjectDefineProperty() {
+	var exportStart, exportEnd, revertPos int
 
-	for {
-		l.pos += 14
-		revertPos = l.pos - 1
-		ch := l.commentWhitespace()
+	if !l.scanObjectDefineProperty(&exportStart, &exportEnd, &revertPos) {
+		if exportEnd > 0 {
+			l.addUnsafeGetter(exportStart, exportEnd)
+		}
+		l.pos = revertPos
+	}
+}
+
+// scanObjectDefineProperty contains the actual parsing logic.
+// It returns true if a safe export was added, false otherwise.
+func (l *lexer) scanObjectDefineProperty(exportStart, exportEnd, revertPos *int) bool {
+	l.pos += 14
+	*revertPos = l.pos - 1
+	ch := l.commentWhitespace()
+	if ch != '(' {
+		return false
+	}
+
+	l.pos++
+	ch = l.commentWhitespace()
+	if !l.readExportsOrModuleDotExports(ch) {
+		return false
+	}
+
+	ch = l.commentWhitespace()
+	if ch != ',' {
+		return false
+	}
+
+	l.pos++
+	ch = l.commentWhitespace()
+	if ch != '\'' && ch != '"' {
+		return false
+	}
+
+	*exportStart = l.pos + 1 // Skip opening quote
+	l.stringLiteral(ch)
+	*exportEnd = l.pos // Position of closing quote
+	l.pos++
+	ch = l.commentWhitespace()
+	if ch != ',' {
+		return false
+	}
+
+	l.pos++
+	ch = l.commentWhitespace()
+	if ch != '{' {
+		return false
+	}
+
+	l.pos++
+	ch = l.commentWhitespace()
+
+	// Check for optional enumerable: true (must be true, not false)
+	if ch == 'e' {
+		if !l.strEq9(l.pos+1, 'n', 'u', 'm', 'e', 'r', 'a', 'b', 'l', 'e') {
+			return false
+		}
+		l.pos += 10
+		ch = l.commentWhitespace()
+		if ch != ':' {
+			return false
+		}
+		l.pos++
+		ch = l.commentWhitespace()
+		// Must be true, not false - if false, this pattern fails
+		if ch != 't' || !l.strEq3(l.pos+1, 'r', 'u', 'e') {
+			return false
+		}
+		l.pos += 4
+		ch = l.commentWhitespace()
+		if ch != ',' {
+			return false
+		}
+		l.pos++
+		ch = l.commentWhitespace()
+	}
+
+	// Check for value: or get:
+	if ch == 'v' {
+		if !l.strEq4(l.pos+1, 'a', 'l', 'u', 'e') {
+			return false
+		}
+		l.pos += 5
+		ch = l.commentWhitespace()
+		if ch != ':' {
+			return false
+		}
+		l.addExport(*exportStart, *exportEnd)
+		l.pos = *revertPos
+		return true
+	} else if ch == 'g' {
+		if !l.strEq2(l.pos+1, 'e', 't') {
+			return false
+		}
+		l.pos += 3
+		ch = l.commentWhitespace()
+		if ch == ':' {
+			l.pos++
+			ch = l.commentWhitespace()
+			if ch != 'f' {
+				return false
+			}
+			if !l.strEq7(l.pos+1, 'u', 'n', 'c', 't', 'i', 'o', 'n') {
+				return false
+			}
+			l.pos += 8
+			lastPos := l.pos
+			ch = l.commentWhitespace()
+			if ch != '(' && (lastPos == l.pos || !l.identifier(ch)) {
+				return false
+			}
+			ch = l.commentWhitespace()
+		}
 		if ch != '(' {
-			break
+			return false
 		}
 		l.pos++
 		ch = l.commentWhitespace()
-		if !l.readExportsOrModuleDotExports(ch) {
-			break
-		}
-		ch = l.commentWhitespace()
-		if ch != ',' {
-			break
-		}
-		l.pos++
-		ch = l.commentWhitespace()
-		if ch != '\'' && ch != '"' {
-			break
-		}
-		exportStart = l.pos + 1 // Skip opening quote
-		l.stringLiteral(ch)
-		exportEnd = l.pos // Position of closing quote
-		l.pos++
-		ch = l.commentWhitespace()
-		if ch != ',' {
-			break
+		if ch != ')' {
+			return false
 		}
 		l.pos++
 		ch = l.commentWhitespace()
 		if ch != '{' {
-			break
+			return false
 		}
 		l.pos++
 		ch = l.commentWhitespace()
-
-		// Check for optional enumerable: true (must be true, not false)
-		if ch == 'e' {
-			if !l.strEq9(l.pos+1, 'n', 'u', 'm', 'e', 'r', 'a', 'b', 'l', 'e') {
-				break
-			}
-			l.pos += 10
-			ch = l.commentWhitespace()
-			if ch != ':' {
-				break
-			}
-			l.pos++
-			ch = l.commentWhitespace()
-			// Must be true, not false - if false, this pattern fails
-			if ch != 't' || !l.strEq3(l.pos+1, 'r', 'u', 'e') {
-				break
-			}
-			l.pos += 4
-			ch = l.commentWhitespace()
-			if ch != ',' {
-				break
-			}
-			l.pos++
-			ch = l.commentWhitespace()
+		if ch != 'r' {
+			return false
 		}
-
-		// Check for value: or get:
-		if ch == 'v' {
-			if !l.strEq4(l.pos+1, 'a', 'l', 'u', 'e') {
-				break
-			}
-			l.pos += 5
-			ch = l.commentWhitespace()
-			if ch != ':' {
-				break
-			}
-			l.addExport(exportStart, exportEnd)
-			l.pos = revertPos
-			return
-		} else if ch == 'g' {
-			if !l.strEq2(l.pos+1, 'e', 't') {
-				break
-			}
-			l.pos += 3
-			ch = l.commentWhitespace()
-			if ch == ':' {
-				l.pos++
-				ch = l.commentWhitespace()
-				if ch != 'f' {
-					break
-				}
-				if !l.strEq7(l.pos+1, 'u', 'n', 'c', 't', 'i', 'o', 'n') {
-					break
-				}
-				l.pos += 8
-				lastPos := l.pos
-				ch = l.commentWhitespace()
-				if ch != '(' && (lastPos == l.pos || !l.identifier(ch)) {
-					break
-				}
-				ch = l.commentWhitespace()
-			}
-			if ch != '(' {
-				break
-			}
+		if !l.strEq5(l.pos+1, 'e', 't', 'u', 'r', 'n') {
+			return false
+		}
+		l.pos += 6
+		ch = l.commentWhitespace()
+		if !l.identifier(ch) {
+			return false
+		}
+		ch = l.commentWhitespace()
+		if ch == '.' {
 			l.pos++
-			ch = l.commentWhitespace()
-			if ch != ')' {
-				break
-			}
-			l.pos++
-			ch = l.commentWhitespace()
-			if ch != '{' {
-				break
-			}
-			l.pos++
-			ch = l.commentWhitespace()
-			if ch != 'r' {
-				break
-			}
-			if !l.strEq5(l.pos+1, 'e', 't', 'u', 'r', 'n') {
-				break
-			}
-			l.pos += 6
 			ch = l.commentWhitespace()
 			if !l.identifier(ch) {
-				break
+				return false
 			}
 			ch = l.commentWhitespace()
-			if ch == '.' {
-				l.pos++
-				ch = l.commentWhitespace()
-				if !l.identifier(ch) {
-					break
-				}
-				ch = l.commentWhitespace()
-			} else if ch == '[' {
-				l.pos++
-				ch = l.commentWhitespace()
-				if ch == '\'' || ch == '"' {
-					l.stringLiteral(ch)
-				} else {
-					break
-				}
-				l.pos++
-				ch = l.commentWhitespace()
-				if ch != ']' {
-					break
-				}
-				l.pos++
-				ch = l.commentWhitespace()
-			}
-			if ch == ';' {
-				l.pos++
-				ch = l.commentWhitespace()
-			}
-			if ch != '}' {
-				break
+		} else if ch == '[' {
+			l.pos++
+			ch = l.commentWhitespace()
+			if ch == '\'' || ch == '"' {
+				l.stringLiteral(ch)
+			} else {
+				return false
 			}
 			l.pos++
 			ch = l.commentWhitespace()
-			if ch == ',' {
-				l.pos++
-				ch = l.commentWhitespace()
-			}
-			if ch != '}' {
-				break
+			if ch != ']' {
+				return false
 			}
 			l.pos++
 			ch = l.commentWhitespace()
-			if ch != ')' {
-				break
-			}
-			l.addExport(exportStart, exportEnd)
-			return
 		}
-		break
+		if ch == ';' {
+			l.pos++
+			ch = l.commentWhitespace()
+		}
+		if ch != '}' {
+			return false
+		}
+		l.pos++
+		ch = l.commentWhitespace()
+		if ch == ',' {
+			l.pos++
+			ch = l.commentWhitespace()
+		}
+		if ch != '}' {
+			return false
+		}
+		l.pos++
+		ch = l.commentWhitespace()
+		if ch != ')' {
+			return false
+		}
+		l.addExport(*exportStart, *exportEnd)
+		return true
 	}
 
-	if exportEnd > 0 {
-		l.addUnsafeGetter(exportStart, exportEnd)
-	}
-	l.pos = revertPos
+	return false
 }
 
 // tryParseObjectKeys parses Object.keys(x).forEach(...) patterns for reexports
-func (l *lexer) tryParseObjectKeys(revertPos int) {
-	// This is a simplified version - the full C implementation is very complex
-	// For now, we'll handle the basic case
-	for {
-		l.pos += 4
-		revertPos = l.pos - 1
-		ch := l.commentWhitespace()
-		if ch != '(' {
-			break
-		}
-		l.pos++
-		ch = l.commentWhitespace()
-		idStart := l.pos
-		if !l.identifier(ch) {
-			break
-		}
-		idLen := l.pos - idStart
-		ch = l.commentWhitespace()
-		if ch != ')' {
-			break
-		}
+func (l *lexer) tryParseObjectKeys() {
+	parsed, matched, revertPos := l.scanObjectKeys()
+	// - parse failed          -> rewind
+	// - parse succeeded+match -> rewind
+	// - parse succeeded+no match -> do NOT rewind
+	if !parsed || matched {
+		l.pos = revertPos
+	}
+}
 
-		revertPos = l.pos
-		l.pos++
-		ch = l.commentWhitespace()
-		if ch != '.' {
-			break
-		}
-		l.pos++
-		ch = l.commentWhitespace()
-		if ch != 'f' || !l.strEq6(l.pos+1, 'o', 'r', 'E', 'a', 'c', 'h') {
-			break
-		}
-		l.pos += 7
-		ch = l.commentWhitespace()
-		revertPos = l.pos - 1
-		if ch != '(' {
-			break
-		}
+func (l *lexer) scanObjectKeys() (parsed bool, matched bool, revertPos int) {
+	l.pos += 4
+	revertPos = l.pos - 1
+	ch := l.commentWhitespace()
+	if ch != '(' {
+		return false, false, revertPos
+	}
 
-		// Check if this identifier matches a star export binding
-		for i := range l.starExportStack {
-			binding := &l.starExportStack[i]
-			if binding.idEnd-binding.idStart == idLen {
-				// Check if identifiers match
-				match := true
-				for j := 0; j < idLen; j++ {
-					if l.charAt(idStart+j) != l.charAt(binding.idStart+j) {
-						match = false
-						break
-					}
-				}
-				if match {
-					l.addReexport(binding.specifierStart, binding.specifierEnd)
-					l.pos = revertPos
-					return
+	l.pos++
+	ch = l.commentWhitespace()
+	idStart := l.pos
+	if !l.identifier(ch) {
+		return false, false, revertPos
+	}
+	idLen := l.pos - idStart
+	ch = l.commentWhitespace()
+	if ch != ')' {
+		return false, false, revertPos
+	}
+
+	revertPos = l.pos
+	l.pos++
+	ch = l.commentWhitespace()
+	if ch != '.' {
+		return false, false, revertPos
+	}
+	l.pos++
+	ch = l.commentWhitespace()
+	if ch != 'f' || !l.strEq6(l.pos+1, 'o', 'r', 'E', 'a', 'c', 'h') {
+		return false, false, revertPos
+	}
+	l.pos += 7
+	ch = l.commentWhitespace()
+	revertPos = l.pos - 1
+	if ch != '(' {
+		return false, false, revertPos
+	}
+
+	// At this point, the Object.keys(...).forEach( pattern has successfully parsed
+	parsed = true
+
+	// Check if this identifier matches a star export binding
+	for i := range l.starExportStack {
+		binding := &l.starExportStack[i]
+		if binding.idEnd-binding.idStart == idLen {
+			// Check if identifiers match
+			match := true
+			for j := 0; j < idLen; j++ {
+				if l.charAt(idStart+j) != l.charAt(binding.idStart+j) {
+					match = false
+					break
 				}
 			}
+			if match {
+				matched = true
+				l.addReexport(binding.specifierStart, binding.specifierEnd)
+				return parsed, matched, revertPos
+			}
 		}
-		return
 	}
-	l.pos = revertPos
+
+	// parsed = true, matched = false: success but no star-binding match
+	return parsed, matched, revertPos
 }

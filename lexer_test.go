@@ -1,6 +1,7 @@
 package cjslexer_test
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -475,4 +476,23 @@ func TestGetterOptOuts(t *testing.T) {
 	if len(result.Exports) != 0 {
 		t.Errorf("expected 0 exports (unsafe getter), got %v", result.Exports)
 	}
+}
+
+func ExampleParse() {
+	result, err := cjslexer.Parse(`
+		const foo = 1
+		exports.bar = 2
+		module.exports.baz = 3
+		Object.defineProperty(exports, 'boz', {
+			enumerable: true,
+			get: function () {
+				return q.p;
+			}
+		});
+	`)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(result.Exports)
+	// Output: [bar baz boz]
 }
