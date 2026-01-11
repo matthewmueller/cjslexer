@@ -30,10 +30,28 @@ func TestShebang(t *testing.T) {
 
 func TestModuleExports(t *testing.T) {
 	result, err := cjslexer.Parse(`
+		module.exports = 'asdf';
+	`)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.HasDefault {
+		t.Errorf("expected HasDefault to be true")
+	}
+	if len(result.Exports) != 0 {
+		t.Errorf("expected [], got %v", result.Exports)
+	}
+}
+
+func TestModuleExportsField(t *testing.T) {
+	result, err := cjslexer.Parse(`
 		module.exports.asdf = 'asdf';
 	`)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.HasDefault {
+		t.Errorf("expected HasDefault to be false")
 	}
 	if len(result.Exports) != 1 || result.Exports[0] != "asdf" {
 		t.Errorf("expected ['asdf'], got %v", result.Exports)
@@ -46,6 +64,9 @@ func TestLiteralExports(t *testing.T) {
 	`)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.HasDefault {
+		t.Errorf("expected HasDefault to be true")
 	}
 	expected := []string{"a", "b", "d", "e"}
 	if !reflect.DeepEqual(result.Exports, expected) {
@@ -85,6 +106,9 @@ func TestModuleExportsReexportSpread(t *testing.T) {
 	if !reflect.DeepEqual(result.Exports, expectedExports) {
 		t.Errorf("expected exports %v, got %v", expectedExports, result.Exports)
 	}
+	if !result.HasDefault {
+		t.Errorf("expected HasDefault to be true")
+	}
 	expectedReexports := []string{"dep1", "dep2"}
 	if !reflect.DeepEqual(result.Reexports, expectedReexports) {
 		t.Errorf("expected reexports %v, got %v", expectedReexports, result.Reexports)
@@ -102,6 +126,9 @@ func TestModuleAssign(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	if !result.HasDefault {
+		t.Errorf("expected HasDefault to be true")
+	}
 	if len(result.Exports) != 1 || result.Exports[0] != "asdf" {
 		t.Errorf("expected ['asdf'], got %v", result.Exports)
 	}
@@ -110,26 +137,32 @@ func TestModuleAssign(t *testing.T) {
 	}
 }
 
-func TestESMSyntaxError(t *testing.T) {
-	tests := []string{
-		"import 'x';",
-		"export { x };",
-		"export function x () {}",
-		"import.meta.url",
-	}
-
-	for _, test := range tests {
-		_, err := cjslexer.Parse(test)
-		if err == nil {
-			t.Errorf("expected error for: %s", test)
-		}
-		if perr, ok := err.(*cjslexer.ParseError); ok {
-			if perr.Code != cjslexer.ErrImportStatement && perr.Code != cjslexer.ErrExportStatement && perr.Code != cjslexer.ErrImportMeta {
-				t.Errorf("expected ESM syntax error, got: %v", err)
+func TestIgnoreESMSyntax(t *testing.T) {
+	result, err := cjslexer.Parse(`
+		import 'x';
+		export { x };
+		exports.a = 1;
+		export function x () {}
+		exports["b"] = 2;
+		import.meta.url
+		import {
+			y as z
+		} from 'y';
+		module.exports.c = 3;
+		export {
+			y as z,
 			}
-		} else {
-			t.Errorf("expected ParseError, got: %v", err)
-		}
+		module.exports.d = 3;
+	`)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	expected := []string{"a", "b", "c", "d"}
+	if !reflect.DeepEqual(result.Exports, expected) {
+		t.Errorf("expected %v, got %v", expected, result.Exports)
+	}
+	if result.HasDefault {
+		t.Errorf("expected HasDefault to be false")
 	}
 }
 

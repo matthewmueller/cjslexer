@@ -22,8 +22,9 @@ const (
 
 // ParseResult contains the exports and reexports found in the CommonJS module
 type ParseResult struct {
-	Exports   []string
-	Reexports []string
+	Exports    []string
+	Reexports  []string
+	HasDefault bool
 }
 
 // ParseError represents a parsing error
@@ -42,9 +43,6 @@ const (
 	ErrUnexpectedCloseBrace = 2
 	ErrUnclosedTemplate     = 3
 	ErrTemplateOverflow     = 4
-	ErrImportMeta           = 5
-	ErrImportStatement      = 6
-	ErrExportStatement      = 7
 	ErrUnclosedParen        = 8
 	ErrUnclosedString       = 9
 	ErrUnclosedCharClass    = 10
@@ -84,6 +82,7 @@ type lexer struct {
 	starExportStack   []starExportBinding
 
 	exports       []slice
+	hasDefault    bool
 	reexports     []slice
 	unsafeGetters []slice
 
@@ -145,8 +144,9 @@ func Parse(source string) (*ParseResult, error) {
 	}
 
 	result := &ParseResult{
-		Exports:   exports,
-		Reexports: reexports,
+		Exports:    exports,
+		Reexports:  reexports,
+		HasDefault: l.hasDefault,
 	}
 
 	return result, nil
@@ -494,9 +494,6 @@ func (l *lexer) syntaxError(code int) error {
 			ErrUnexpectedCloseBrace: "Unexpected closing brace",
 			ErrUnclosedTemplate:     "Unclosed template",
 			ErrTemplateOverflow:     "Template depth overflow",
-			ErrImportMeta:           "import.meta is not supported in CommonJS",
-			ErrImportStatement:      "import statements are not allowed in CommonJS",
-			ErrExportStatement:      "export statements are not allowed in CommonJS",
 			ErrUnclosedParen:        "Unclosed parenthesis",
 			ErrUnclosedString:       "Unclosed string",
 			ErrUnclosedCharClass:    "Unclosed character class",

@@ -113,8 +113,18 @@ func (l *lexer) throwIfImportStatement() {
 		l.openTokenDepth++
 		return
 	case '.':
-		// import.meta
-		l.syntaxError(ErrImportMeta)
+		// jump to the end of the expression
+		// import.meta...
+		for l.pos < l.end {
+			l.pos++
+			ch = l.charAt(l.pos)
+			switch ch {
+			case ',', ';', '\n', '\r', ' ', '\t':
+				// end of token
+				l.pos--
+				return
+			}
+		}
 		return
 	case '"', '\'', '{', '*':
 		// import statement only permitted at base-level
@@ -122,8 +132,27 @@ func (l *lexer) throwIfImportStatement() {
 			l.pos--
 			return
 		}
-		// import statements are a syntax error in CommonJS
-		l.syntaxError(ErrImportStatement)
+		// import ...
+		braceDepth := 0
+		for l.pos < l.end {
+			ch = l.charAt(l.pos)
+			switch ch {
+			case '{':
+				braceDepth++
+			case '}':
+				braceDepth--
+			case ';':
+				l.pos--
+				return
+			case '\n':
+				if braceDepth <= 0 {
+					l.pos--
+					return
+				}
+			}
+			l.pos++
+		}
+		return
 	default:
 		// no space after "import" -> not an import keyword
 		if l.pos == startPos+6 {
@@ -140,7 +169,27 @@ func (l *lexer) throwIfExportStatement() {
 	if l.pos == curPos && !l.isPunctuator(ch) {
 		return
 	}
-	l.syntaxError(ErrExportStatement)
+	// export ...
+	// jump to the end of line or statement, unless inside braces
+	braceDepth := 0
+	for l.pos < l.end {
+		ch = l.charAt(l.pos)
+		switch ch {
+		case '{':
+			braceDepth++
+		case '}':
+			braceDepth--
+		case ';':
+			l.pos--
+			return
+		case '\n':
+			if braceDepth <= 0 {
+				l.pos--
+				return
+			}
+		}
+		l.pos++
+	}
 }
 
 // tryParseModuleExportsDotAssign attempts to parse module.exports assignment
@@ -207,6 +256,8 @@ func (l *lexer) tryParseExportsDotAssign(assign bool) {
 			l.clearReexports()
 			l.pos++
 			ch = l.commentWhitespace()
+			l.hasDefault = true
+
 			// { ... }
 			if ch == '{' {
 				l.tryParseLiteralExports()
