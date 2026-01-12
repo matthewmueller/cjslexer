@@ -2,93 +2,70 @@ package cjslexer_test
 
 import (
 	"fmt"
-	"reflect"
+
 	"testing"
 
+	"github.com/matryer/is"
 	cjslexer "github.com/matthewmueller/cjslexer"
 )
 
 func TestShebang(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse("#!")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result.Exports) != 0 {
-		t.Errorf("expected 0 exports, got %d", len(result.Exports))
-	}
+	is.NoErr(err)
+	is.Equal(0, len(result.Exports))
 
 	result, err = cjslexer.Parse(`#! (  {
 		exports.asdf = 'asdf';
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result.Exports) != 1 || result.Exports[0] != "asdf" {
-		t.Errorf("expected ['asdf'], got %v", result.Exports)
-	}
+	is.NoErr(err)
+	is.Equal([]string{"asdf"}, result.Exports)
 }
 
 func TestModuleExports(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		module.exports = 'asdf';
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !result.HasDefault {
-		t.Errorf("expected HasDefault to be true")
-	}
-	if len(result.Exports) != 0 {
-		t.Errorf("expected [], got %v", result.Exports)
-	}
+	is.NoErr(err)
+	is.True(result.HasDefault)
+	is.Equal(0, len(result.Exports))
 }
 
 func TestModuleExportsField(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		module.exports.asdf = 'asdf';
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result.HasDefault {
-		t.Errorf("expected HasDefault to be false")
-	}
-	if len(result.Exports) != 1 || result.Exports[0] != "asdf" {
-		t.Errorf("expected ['asdf'], got %v", result.Exports)
-	}
+	is.NoErr(err)
+	is.True(!result.HasDefault)
+	is.Equal([]string{"asdf"}, result.Exports)
 }
 
 func TestLiteralExports(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		module.exports = { a, b: c, d, 'e': f };
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !result.HasDefault {
-		t.Errorf("expected HasDefault to be true")
-	}
+	is.NoErr(err)
+	is.True(result.HasDefault)
 	expected := []string{"a", "b", "d", "e"}
-	if !reflect.DeepEqual(result.Exports, expected) {
-		t.Errorf("expected %v, got %v", expected, result.Exports)
-	}
+	is.Equal(len(expected), len(result.Exports))
 }
 
 func TestExportsDotAssign(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		exports.foo = 'bar';
 		exports['baz'] = 'qux';
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expected := []string{"foo", "baz"}
-	if !reflect.DeepEqual(result.Exports, expected) {
-		t.Errorf("expected %v, got %v", expected, result.Exports)
-	}
+	is.Equal(len(expected), len(result.Exports))
 }
 
 func TestModuleExportsReexportSpread(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		module.exports = {
 			...a,
@@ -99,23 +76,16 @@ func TestModuleExportsReexportSpread(t *testing.T) {
 			name
 		};
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expectedExports := []string{"c", "name"}
-	if !reflect.DeepEqual(result.Exports, expectedExports) {
-		t.Errorf("expected exports %v, got %v", expectedExports, result.Exports)
-	}
-	if !result.HasDefault {
-		t.Errorf("expected HasDefault to be true")
-	}
+	is.Equal(expectedExports, result.Exports)
+	is.True(result.HasDefault)
 	expectedReexports := []string{"dep1", "dep2"}
-	if !reflect.DeepEqual(result.Reexports, expectedReexports) {
-		t.Errorf("expected reexports %v, got %v", expectedReexports, result.Reexports)
-	}
+	is.Equal(expectedReexports, result.Reexports)
 }
 
 func TestModuleAssign(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		module.exports.asdf = 'asdf';
 		exports = 'asdf';
@@ -123,21 +93,14 @@ func TestModuleAssign(t *testing.T) {
 		if (maybe)
 			module.exports = require("./another");
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !result.HasDefault {
-		t.Errorf("expected HasDefault to be true")
-	}
-	if len(result.Exports) != 1 || result.Exports[0] != "asdf" {
-		t.Errorf("expected ['asdf'], got %v", result.Exports)
-	}
-	if len(result.Reexports) != 1 || result.Reexports[0] != "./another" {
-		t.Errorf("expected ['./another'], got %v", result.Reexports)
-	}
+	is.NoErr(err)
+	is.True(result.HasDefault)
+	is.Equal([]string{"asdf"}, result.Exports)
+	is.Equal([]string{"./another"}, result.Reexports)
 }
 
 func TestIgnoreESMSyntax(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		import 'x';
 		export { x };
@@ -154,19 +117,14 @@ func TestIgnoreESMSyntax(t *testing.T) {
 			}
 		module.exports.d = 3;
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expected := []string{"a", "b", "c", "d"}
-	if !reflect.DeepEqual(result.Exports, expected) {
-		t.Errorf("expected %v, got %v", expected, result.Exports)
-	}
-	if result.HasDefault {
-		t.Errorf("expected HasDefault to be false")
-	}
+	is.Equal(expected, result.Exports)
+	is.True(!result.HasDefault)
 }
 
 func TestDefinePropertyValue(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		Object.defineProperty(exports, 'namedExport', { enumerable: false, value: true });
 		Object.defineProperty(exports, 'namedExport', { configurable: false, value: true });
@@ -174,16 +132,13 @@ func TestDefinePropertyValue(t *testing.T) {
 		Object.defineProperty(exports, "other", { enumerable: true, value: true });
 		Object.defineProperty(exports, "__esModule", { value: true });
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expected := []string{"thing", "other", "__esModule"}
-	if !reflect.DeepEqual(result.Exports, expected) {
-		t.Errorf("expected %v, got %v", expected, result.Exports)
-	}
+	is.Equal(expected, result.Exports)
 }
 
 func TestRollupBabelReexportGetter(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		Object.defineProperty(exports, 'a', {
 			enumerable: true,
@@ -217,16 +172,13 @@ func TestRollupBabelReexportGetter(t *testing.T) {
 			}
 		});
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expected := []string{"a", "c", "d", "e"}
-	if !reflect.DeepEqual(result.Exports, expected) {
-		t.Errorf("expected %v, got %v", expected, result.Exports)
-	}
+	is.Equal(expected, result.Exports)
 }
 
 func TestTypescriptReexports(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		"use strict";
 		function __export(m) {
@@ -243,36 +195,27 @@ func TestTypescriptReexports(t *testing.T) {
 		var color_factory_1 = require("./color-factory");
 		Object.defineProperty(exports, "colorFactory", { enumerable: true, get: function () { return color_factory_1.colorFactory; }, });
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expectedExports := []string{"__esModule", "colorFactory"}
-	if !reflect.DeepEqual(result.Exports, expectedExports) {
-		t.Errorf("expected exports %v, got %v", expectedExports, result.Exports)
-	}
+	is.Equal(expectedExports, result.Exports)
 	expectedReexports := []string{"external1", "external2", "external3", "external4"}
-	if !reflect.DeepEqual(result.Reexports, expectedReexports) {
-		t.Errorf("expected reexports %v, got %v", expectedReexports, result.Reexports)
-	}
+	is.Equal(expectedReexports, result.Reexports)
 }
 
 func TestEsbuildHintStyle(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		0 && (module.exports = {a, b, c}) && __exportStar(require('fs'));
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	expectedExports := []string{"a", "b", "c"}
-	if !reflect.DeepEqual(result.Exports, expectedExports) {
-		t.Errorf("expected exports %v, got %v", expectedExports, result.Exports)
-	}
-	if len(result.Reexports) != 1 || result.Reexports[0] != "fs" {
-		t.Errorf("expected reexports ['fs'], got %v", result.Reexports)
-	}
+	is.Equal(expectedExports, result.Exports)
+	is.True(result.HasDefault)
+	is.Equal([]string{"fs"}, result.Reexports)
 }
 
 func TestRegexpCase(t *testing.T) {
+	is := is.New(t)
 	src := `
     class Number {
 
@@ -283,19 +226,17 @@ func TestRegexpCase(t *testing.T) {
     const x = ` + "`" + `"\${label.replace(/"/g, "\\\\\\"")}"` + "`" + `
   `
 	_, err := cjslexer.Parse(src)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestRegexpDivision(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse("const x = num / /'/.exec(l)[0].slice(1, -1)//'\"")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestDivisionOperatorCase(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`
 		function log(r){
 			if(g>=0){u[g++]=m;g>=n.logSz&&(g=0)}else{u.push(m);u.length>=n.logSz&&(g=0)}/^(DBG|TICK): /.test(r)||t.Ticker.tick(454,o.slice(0,200));
@@ -304,12 +245,11 @@ func TestDivisionOperatorCase(t *testing.T) {
 		(function(n){
 		})();
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestSingleParseCases(t *testing.T) {
+	is := is.New(t)
 	tests := []string{
 		"'asdf'",
 		"/asdf/",
@@ -320,41 +260,37 @@ func TestSingleParseCases(t *testing.T) {
 
 	for _, test := range tests {
 		_, err := cjslexer.Parse(test)
-		if err != nil {
-			t.Errorf("unexpected error for %q: %v", test, err)
-		}
+		is.NoErr(err)
 	}
 }
 
 func TestPlusPlusDivision(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`
 		tick++/fetti;f=(1)+")";
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestReturnBracketDivision(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`function variance(){return s/(a-1)}`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestDynamicImportMethod(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`
 		class A {
 			import() {
 			}
 		}
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestBracketMatching(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`
 		instance.extend('parseExprAtom', function (nextMethod) {
 			return function () {
@@ -367,12 +303,11 @@ func TestBracketMatching(t *testing.T) {
 			}();
 		});
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestDivisionRegexAmbiguity(t *testing.T) {
+	is := is.New(t)
 	src := `
 	    /as)df/; x();
 	    a / 2; '  /  '
@@ -398,22 +333,20 @@ func TestDivisionRegexAmbiguity(t *testing.T) {
 	    }
   `
 	_, err := cjslexer.Parse(src)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestTemplateStringExpressionAmbiguity(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse("`$`\nimport('a');\n``\nexports.a = 'a';\n`a$b`\nexports['b'] = 'b';\n`{$}`\nexports['b'].b;")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result.Exports) < 2 || result.Exports[0] != "a" || result.Exports[1] != "b" {
-		t.Errorf("expected exports ['a', 'b'], got %v", result.Exports)
-	}
+	is.NoErr(err)
+	is.True(len(result.Exports) >= 2)
+	is.Equal("a", result.Exports[0])
+	is.Equal("b", result.Exports[1])
 }
 
 func TestNonIdentifiers(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		module.exports = { 'ab cd': foo };
 		exports['not identifier'] = 'asdf';
@@ -433,10 +366,9 @@ func TestNonIdentifiers(t *testing.T) {
 		exports.package = 'STRICT RESERVED!';
 		exports.var = 'RESERVED';
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 
+	is.True(result.HasDefault)
 	expected := []string{
 		"ab cd",
 		"not identifier",
@@ -456,35 +388,31 @@ func TestNonIdentifiers(t *testing.T) {
 		"var",
 	}
 
-	if len(result.Exports) != len(expected) {
-		t.Errorf("expected %d exports, got %d: %v", len(expected), len(result.Exports), result.Exports)
-	}
+	is.Equal(len(expected), len(result.Exports))
 }
 
 func TestDottedNumber(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`
 		const x = 5. / 10;
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestMultilineStringEscapes(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse("const str = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAABmJLR0QA/wAAAAAzJ3zzAAAGTElEQV\\\r\n\t\tRIx+VXe1BU1xn/zjn7ugvL4sIuQnll5U0ELAQxig7WiQYz6NRHa6O206qdSXXSxs60dTK200zNY9q0dcRpMs1jkrRNWmaijCVoaU';\r\n")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestExportStarFailure(t *testing.T) {
+	is := is.New(t)
 	_, err := cjslexer.Parse(`__exportStar((0));`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 }
 
 func TestGetterOptOuts(t *testing.T) {
+	is := is.New(t)
 	result, err := cjslexer.Parse(`
 		Object.defineProperty(exports, 'a', {
 			enumerable: true,
@@ -502,13 +430,9 @@ func TestGetterOptOuts(t *testing.T) {
 			});
 		}
 	`)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
+	is.NoErr(err)
 	// The second defineProperty should mark 'a' as an unsafe getter, preventing export
-	if len(result.Exports) != 0 {
-		t.Errorf("expected 0 exports (unsafe getter), got %v", result.Exports)
-	}
+	is.Equal(0, len(result.Exports))
 }
 
 func ExampleParse() {

@@ -1,11 +1,13 @@
 # cjslexer
 
+**⚠️ Deprecated in favor of: https://github.com/matthewmueller/cjs**
+
 A port of the C implementation of [cjs-module-lexer](https://github.com/nodejs/cjs-module-lexer) to pure Go.
 
 Intended to make it easier to convert CommonJS modules like React.js to ESM, so you can do things like:
 
 ```js
-import { Children, Fragment } from 'react';
+import { Children, Fragment } from "react"
 ```
 
 ## Installation
